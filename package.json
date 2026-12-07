@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "dev": "mastra dev",
-    "build": "mastra build",
+    "build": "mastra build --studio",
     "postbuild": "cp -R knowledge .mastra/output/knowledge",
     "start": "mastra start",
     "db:up": "docker compose up -d",

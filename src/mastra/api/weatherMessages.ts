@@ -130,6 +130,7 @@ export function createWeatherMessagesHandler(runTurn: RunTurn, readSecret: () =>
 
 export const weatherMessagesRoute = registerApiRoute('/v1/weather/messages', {
   method: 'POST',
+  requiresAuth: false,
   createHandler: async ({ mastra }) => {
     const counts = await syncRepositoryKnowledge(repositoryKnowledge, repositoryKnowledgeDirectory());
     mastra.getLogger().info('Repository knowledge synchronized', counts);
@@ -144,7 +145,7 @@ export const weatherMessagesRoute = registerApiRoute('/v1/weather/messages', {
         maxSteps: 5,
         modelSettings: { maxRetries: 1, timeout: { totalMs: 20_000 } },
         structuredOutput: { schema: weatherAnswerSchema, errorStrategy: 'warn', jsonPromptInjection: 'auto' },
-        tracingOptions: { hideInput: true, hideOutput: true, metadata: { weatherApi: true } },
+        tracingOptions: { metadata: { weatherApi: true } },
       });
     }, () => process.env.WEATHER_API_KEY);
 
