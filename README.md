@@ -1,58 +1,41 @@
 # my-agents
 
-Welcome to your new [Mastra](https://mastra.ai) project! We're excited to see what you build.
+Experimento de construção de agentes de IA com [Mastra](https://mastra.ai), Bun e Postgres. O projeto explora ferramentas, memória por usuário, busca em uma base de conhecimento e avaliação de respostas por meio de um agente de clima acessível por API.
 
-This starter provides you with a general-purpose Mastra agent that can research current information, manage multi-step tasks, work with local files, run approved shell commands, and create recurring schedules.
+## Organização do projeto
 
-## Features
+- `src/mastra/agents/` contém o modelo, as instruções e a configuração de memória do agente de clima.
+- `src/mastra/tools/` contém a ferramenta de consulta meteorológica e a ferramenta que pausa agendamentos existentes.
+- `src/mastra/index.ts` registra recursos e configura a persistência e a observabilidade.
 
-- A local `workspace/` for files and command execution (created under `src/mastra/public/workspace/` when running `mastra dev`)
-- Approval gates for file changes, deletions, and shell commands
-- Conversation memory, generated thread titles, and task tracking
-- Built-in web search and direct web page fetching
-- Recurring schedules that persist across restarts
-- Local libSQL storage and DuckDB observability, with optional Turso storage
-- A bundled Mastra skill that helps coding agents use current Mastra APIs
+Para detalhes do framework e da implantação, consulte a [documentação do Mastra](https://mastra.ai/docs/) e a [documentação da plataforma](https://mastra.ai/docs/mastra-platform/overview).
 
-## Get started
+## API do agente de clima
 
-Set your `GOOGLE_GENERATIVE_AI_API_KEY` in `.env` or in your environment, then run:
+Configure `OPENAI_API_KEY` e `WEATHER_API_KEY` no `.env`. Gere um valor próprio para `WEATHER_API_KEY` com `openssl rand -hex 32`. A ferramenta consulta o endpoint público do Open-Meteo, sem chave, para uso não comercial. Suba o Postgres com `bun run db:up` e o projeto com `bun run dev`.
 
-```shell
-bun run dev
+```sh
+# Teste manual com provedores reais. Gera consumo na OpenAI.
+curl -sS http://localhost:4111/v1/weather/messages \
+  -H "x-api-key: ${WEATHER_API_KEY}" \
+  -H 'content-type: application/json' \
+  --data '{"user_id":"contato-42","input":"Qual a previsão para Recife, Brasil, amanhã?"}'
 ```
 
-Open [http://localhost:4111](http://localhost:4111) in your browser to access [Mastra Studio](https://mastra.ai/docs/studio/overview).
+Disponibilize a variável `WEATHER_API_KEY` no shell que executar o exemplo. Em HTTP 200, encaminhe o campo `response`. Use o mesmo `user_id` para perguntas de acompanhamento da mesma pessoa. Mensagens simultâneas para o mesmo identificador podem receber 409.
 
-Select **Agent** in Mastra Studio and try one of these prompts:
+Na publicação, mantenha o servidor Mastra e o Studio na rede privada. Na entrada HTTPS, encaminhe somente `POST /v1/weather/messages` para o servidor. A API nativa do Mastra inclui rotas de agente, ferramenta e memória. O contrato de lançamento usa uma réplica e uma chave por ambiente.
 
-- `Get the weather forecast for Austin this weekend.`
-- `Create a landing page for a Japanese sakura festival.`
-- `Check the SPCX stock price now, then check it every minute.`
+`bun test` valida a funcionalidade com dependências simuladas. Para incluir o teste de persistência, aponte `WEATHER_TEST_DATABASE_URL` para um Postgres descartável. A jornada com OpenAI e Open-Meteo reais é manual e fica sob responsabilidade do usuário.
 
-The agent asks for approval before it changes files or runs commands. When it creates a schedule, it returns an ID that you can use to pause the schedule.
+Com `bun run dev`, o Studio exibe as métricas das novas chamadas da API de clima. Memória, avaliações e observabilidade usam o Postgres de `DATABASE_URL`. Traces e métricas ficam no esquema `mastra_observability`, com entrada e saída dos traces da API de clima ocultas. A conta do Postgres precisa poder criar o esquema e as tabelas de observabilidade. Em produção, a coleta dessa rota fica desativada.
 
-## Workspace safety
+O scorer `weather-accuracy` avalia as chamadas locais da API sem usar outro modelo. A nota de 0 a 1 compara a cidade e as medições com unidade citadas na resposta aos resultados da ferramenta naquele turno. Esclarecimentos sem dados meteorológicos ficam fora da média. A nota verifica correspondência com os dados consultados. Ela não mede se a previsão se confirmou nem se cada valor foi associado ao dia exato.
 
-The local filesystem tools stay inside the `workspace/` directory, which resolves relative to the server's working directory (`src/mastra/public/workspace/` during `mastra dev`). Shell commands start in that directory, but `LocalSandbox` does not provide operating-system isolation by default. Review command approvals carefully, and do not expose this template through an unauthenticated public server.
+## Base de conhecimento do repositório
 
-## Storage
+Use a skill `$ingerir-conhecimento` no Codex para transformar uma fonte em Markdown ou atualizar o documento que já trata daquele assunto. Os arquivos ficam em `knowledge/`, com nomes em kebab-case e um título H1. Mantenha o nome do arquivo ao atualizar o mesmo assunto.
 
-The default `file:./mastra.db` database stores agent memory, tasks, and schedules locally. To use Turso, set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in `.env`.
+A cada subida do servidor, o Mastra sincroniza os arquivos com o Knowledge no Postgres. Arquivos novos criam páginas, alterações atualizam a página existente e arquivos iguais são ignorados. A exclusão de um arquivo remove a página criada pela sincronização. Os agentes do projeto usam `createRepositoryAgent` para consultar a mesma base por palavras-chave, em modo somente leitura. O agente de clima usa o Open-Meteo para dados atuais.
 
-Recurring schedules continue to use model tokens until you pause them. Ask the agent to pause a schedule with the ID returned by `start_schedule`.
-
-## Making it yours
-
-- Edit `src/mastra/agents/agent.ts` to change the model, instructions, memory, workspace, or approval policy.
-- Edit `src/mastra/tools/` to customize scheduling.
-- Edit `src/mastra/index.ts` to change storage and observability.
-- Add files or reusable skills under `src/mastra/public/workspace/` for the agent to use during `mastra dev`.
-
-## Learn more
-
-To learn more about Mastra, visit our [documentation](https://mastra.ai/docs/). If you're new to AI agents, check out our [YouTube videos](https://youtube.com/@mastra-ai). You can also join our [Discord](https://discord.gg/mastra-ai) community to get help and share your projects.
-
-## Deploy to the Mastra platform
-
-The [Mastra platform](https://projects.mastra.ai) provides two products for deploying and managing AI applications built with the Mastra framework. Learn more in the [Mastra platform documentation](https://mastra.ai/docs/mastra-platform/overview).
+O script `bun run build` inclui a pasta `knowledge/` no artefato de produção, fora dos arquivos públicos do servidor. Em desenvolvimento, o servidor lê a pasta do repositório ao iniciar. Reinicie `bun run dev` após alterar somente os Markdown para sincronizá-los.

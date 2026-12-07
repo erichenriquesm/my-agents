@@ -1,12 +1,13 @@
 {
   "name": "my-agents",
   "version": "1.0.0",
-  "description": "A general-purpose Mastra agent with a local workspace, shell tools, memory, task tracking, web access, and recurring schedules.",
+  "description": "A Mastra weather agent with an authenticated API and per-user conversation memory.",
   "main": "index.js",
   "private": true,
   "scripts": {
     "dev": "mastra dev",
     "build": "mastra build",
+    "postbuild": "cp -R knowledge .mastra/output/knowledge",
     "start": "mastra start",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down"
@@ -20,10 +21,10 @@
   },
   "dependencies": {
     "@mastra/core": "1.87.0",
-    "@mastra/duckdb": "1.19.3",
     "@mastra/memory": "1.42.0",
     "@mastra/observability": "1.24.4",
     "@mastra/pg": "1.39.0",
+    "@mastra/server": "1.87.0",
     "zod": "^4.5.0"
   },
   "devDependencies": {

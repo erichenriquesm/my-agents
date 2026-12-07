@@ -1,38 +1,46 @@
 import { Mastra } from '@mastra/core/mastra';
-import { DuckDBStore } from '@mastra/duckdb';
-import { PostgresStore } from '@mastra/pg';
-import { MastraCompositeStore } from '@mastra/core/storage';
+import { SamplingStrategyType } from '@mastra/core/observability';
+import { KNOWLEDGE_ROUTES } from '@mastra/server/server-adapter';
+import { PostgresStoreVNext } from '@mastra/pg';
 import {
   MastraStorageExporter,
-  MastraPlatformExporter,
   Observability,
   SensitiveDataFilter,
 } from '@mastra/observability';
-import { agent } from './agents/agent';
-import { startScheduleTool, stopScheduleTool } from './tools/schedule-tools';
+import { weatherAgent } from './agents/weatherAgent';
+import { repositoryKnowledge } from './knowledge/repositoryKnowledge';
+import { weatherMessagesRoute } from './api/weatherMessages';
+import { weatherAccuracy } from './scorers/weatherAccuracy';
+import { weatherTool } from './tools/weatherTool';
+import { stopScheduleTool } from './tools/schedule-tools';
+
+const connectionString = process.env.DATABASE_URL || 'postgresql://mastra:mastra@localhost:5432/mastra';
 
 export const mastra = new Mastra({
-  bundler: {
-    externals: ['@duckdb/node-bindings'],
+  agents: { weatherAgent },
+  knowledge: { repositoryKnowledge },
+  scorers: { weatherAccuracy },
+  server: {
+    apiRoutes: [
+      weatherMessagesRoute,
+      ...(process.env.MASTRA_DEV === 'true' ? KNOWLEDGE_ROUTES : []),
+    ],
   },
-  agents: { agent },
-  tools: { startScheduleTool, stopScheduleTool },
-  storage: new MastraCompositeStore({
-    id: 'composite-storage',
-    default: new PostgresStore({
-      id: 'mastra-storage',
-      connectionString:
-        process.env.DATABASE_URL || 'postgresql://mastra:mastra@localhost:5432/mastra',
-    }),
-    domains: {
-      observability: await new DuckDBStore().getStore('observability'),
-    },
+  tools: { stopScheduleTool, weatherTool },
+  storage: new PostgresStoreVNext({
+    id: 'mastra-storage',
+    connectionString,
+    observability: { connectionString, schemaName: 'mastra_observability' },
   }),
   observability: new Observability({
     configs: {
       default: {
         serviceName: 'mastra',
-        exporters: [new MastraStorageExporter(), new MastraPlatformExporter()],
+        sampling: {
+          type: SamplingStrategyType.CUSTOM,
+          sampler: options => process.env.MASTRA_DEV === 'true' || options?.metadata?.weatherApi !== true,
+        },
+        exporters: [new MastraStorageExporter()],
         spanOutputProcessors: [new SensitiveDataFilter()],
       },
     },

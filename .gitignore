@@ -10,5 +10,4 @@ src/mastra/public/
 *.db-*
 .netlify
 .vercel
-*.duckdb
-*.duckdb.wal
+/tasks/
