@@ -1,6 +1,6 @@
 import { Mastra } from '@mastra/core/mastra';
-import { LibSQLStore } from '@mastra/libsql';
 import { DuckDBStore } from '@mastra/duckdb';
+import { PostgresStore } from '@mastra/pg';
 import { MastraCompositeStore } from '@mastra/core/storage';
 import {
   MastraStorageExporter,
@@ -19,10 +19,10 @@ export const mastra = new Mastra({
   tools: { startScheduleTool, stopScheduleTool },
   storage: new MastraCompositeStore({
     id: 'composite-storage',
-    default: new LibSQLStore({
+    default: new PostgresStore({
       id: 'mastra-storage',
-      url: process.env.TURSO_DATABASE_URL || 'file:./mastra.db',
-      authToken: process.env.TURSO_AUTH_TOKEN || undefined,
+      connectionString:
+        process.env.DATABASE_URL || 'postgresql://mastra:mastra@localhost:5432/mastra',
     }),
     domains: {
       observability: await new DuckDBStore().getStore('observability'),

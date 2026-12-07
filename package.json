@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "mastra dev",
     "build": "mastra build",
-    "start": "mastra start"
+    "start": "mastra start",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down"
   },
   "keywords": [],
   "author": "",
@@ -19,9 +21,9 @@
   "dependencies": {
     "@mastra/core": "1.87.0",
     "@mastra/duckdb": "1.19.3",
-    "@mastra/libsql": "1.33.0",
     "@mastra/memory": "1.42.0",
     "@mastra/observability": "1.24.4",
+    "@mastra/pg": "1.39.0",
     "zod": "^4.5.0"
   },
   "devDependencies": {
