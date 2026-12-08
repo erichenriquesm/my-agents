@@ -2,6 +2,26 @@
 
 Experimento de construção de agentes de IA com [Mastra](https://mastra.ai), Bun e Postgres. O projeto explora ferramentas, memória por usuário, busca em uma base de conhecimento e avaliação de respostas por meio de um agente de clima acessível por API.
 
+## A PoC no Mastra Studio
+
+### Agente de clima
+
+O agente usa o Open-Meteo para consultar condições atuais e previsões. A API recebe uma mensagem e um `user_id`, recupera o contexto daquele usuário e devolve texto pronto para encaminhar.
+
+![Agente de clima registrado no Mastra Studio](docs/images/studio-agente.png)
+
+### Base de conhecimento compartilhada
+
+Os Markdown em `knowledge/` são sincronizados com o Postgres a cada início do servidor. O agente usa a busca no Knowledge para responder a perguntas sobre o conteúdo do repositório.
+
+![Grafo e página da base de conhecimento no Mastra Studio](docs/images/studio-knowledge.png)
+
+### Avaliação de respostas
+
+O scorer compara o local e as medições citadas na resposta com os dados retornados pela ferramenta de clima. Traces e métricas permitem inspecionar a execução no Studio.
+
+![Scorer de precisão das respostas meteorológicas no Mastra Studio](docs/images/studio-scorer.png)
+
 ## Organização do projeto
 
 - `src/mastra/agents/` contém o modelo, as instruções e a configuração de memória do agente de clima.
@@ -45,7 +65,7 @@ O script `bun run build` inclui a pasta `knowledge/` no artefato de produção, 
 Gere um token para cada administrador com `openssl rand -hex 32`. Configure `STUDIO_ADMIN_USERS` com um array JSON no gerenciador de segredos ou no `.env` local. Substitua os valores de exemplo por tokens gerados:
 
 ```dotenv
-STUDIO_ADMIN_USERS='[{"id":"eric","name":"Eric","token":"SUBSTITUA_PELO_TOKEN_DO_ERIC"},{"id":"ana","name":"Ana","token":"SUBSTITUA_PELO_TOKEN_DA_ANA"}]'
+STUDIO_ADMIN_USERS='[{"id":"admin-1","name":"Administrador 1","token":"SUBSTITUA_PELO_TOKEN_1"},{"id":"admin-2","name":"Administrador 2","token":"SUBSTITUA_PELO_TOKEN_2"}]'
 ```
 
 Mantenha pelo menos uma conta em `STUDIO_ADMIN_USERS`. No Studio, informe um e-mail no formulário e use o token individual no campo de senha. A conta é identificada pelo token. Todas essas contas têm acesso administrativo. Para revogar um acesso, remova a entrada correspondente e reinicie o servidor.
