@@ -20,7 +20,7 @@ Separe **núcleo/runtime** de **integrações externas** (LLM, filesystem, shell
 
 ## 3. Clean Code e Estilo
 
-- **Idioma:** código e comentários em **inglês**; documentação, PRDs, TechSpecs e tasks em **português**.
+- **Idioma:** código e comentários em **inglês**; documentação e especificações SDD em **português**.
 - **Guard clauses, sem `else`:** retorne cedo; mantenha aninhamento raso (`max-depth <= 3`). Variações por tipo viram mapa ou polimorfismo, nunca cadeia de `if/else`.
 - **Imutabilidade por padrão:** use `readonly` em tipos de dados, entradas e saídas.
 - **Sem abreviações obscuras:** `quantity` (não `qty`), `accountId` (não `accId`).
@@ -33,4 +33,4 @@ Separe **núcleo/runtime** de **integrações externas** (LLM, filesystem, shell
 - `camelCase`: variáveis, funções, métodos, propriedades, arquivos (`runAgentTurn.ts`, `loadConfig.ts`) e campos JSON.
 - `PascalCase`: classes, tipos e interfaces (`LlmProvider`, `Session`).
 - `UPPER_SNAKE`: constantes de código, códigos de erro (`PERMISSION_DENIED`) e variáveis de ambiente (`GEMINI_API_KEY`).
-- `kebab-case`: diretórios de tasks/docs.
+- `kebab-case`: diretórios de specs/docs.
