@@ -22,17 +22,41 @@ O scorer compara o local e as medições citadas na resposta com os dados retorn
 
 ![Scorer de precisão das respostas meteorológicas no Mastra Studio](docs/images/studio-scorer.png)
 
-## Organização do projeto
+## Arquitetura do agente
 
-- `src/mastra/agents/` contém o modelo, as instruções e a configuração de memória do agente de clima.
-- `src/mastra/tools/` contém a ferramenta de consulta meteorológica e a ferramenta que pausa agendamentos existentes.
-- `src/mastra/index.ts` registra recursos e configura a persistência e a observabilidade.
+```mermaid
+flowchart LR
+    I["Integração HTTP"] --> API["API de clima"]
+    API --> A["Weather Agent no Mastra"]
+    A --> L["Modelo OpenAI"]
+    A --> W["Ferramenta Open-Meteo"]
+    A --> K["Busca e leitura no Knowledge"]
+    A --> M["Memória de conversa"]
+    K --> P["PostgreSQL"]
+    M --> P
+    D["Markdown em knowledge/"] -->|Sincronização na inicialização| K
+```
 
-Para detalhes do framework e da implantação, consulte a [documentação do Mastra](https://mastra.ai/docs/) e a [documentação da plataforma](https://mastra.ai/docs/mastra-platform/overview).
+- **Modelo e ferramentas.** O agente usa `openai/gpt-5.4-nano`. A ferramenta `lookupWeather` consulta o Open-Meteo para localizar cidades e obter condições atuais ou previsões. A rota valida a resposta estruturada do agente e exige um resultado compatível da ferramenta para devolver conteúdo meteorológico. A ferramenta de pausa de agendamentos é registrada no Mastra separadamente. [Agente](src/mastra/agents/weatherAgent.ts) · [Ferramenta de clima](src/mastra/tools/weatherTool.ts) · [Composição do serviço](src/mastra/index.ts)
+- **Memória.** A rota deriva os identificadores de recurso e thread de um hash do `user_id`. O Mastra usa até as 20 mensagens mais recentes como contexto de conversa e persiste os dados no PostgreSQL. A integração fornece o identificador e precisa manter a associação correta com seu próprio usuário. O bloqueio de turnos simultâneos é local ao processo. [API e endereçamento da memória](src/mastra/api/weatherMessages.ts)
+- **Recuperação de conhecimento.** O agente consulta a base compartilhada por palavras-chave e lê uma página encontrada para fundamentar respostas sobre o repositório. A unidade de sincronização é um arquivo Markdown por página e a base compartilhada é exposta ao agente para leitura. Esse pipeline usa recuperação lexical pelo Knowledge. [Configuração da base](src/mastra/knowledge/repositoryKnowledge.ts) · [Factory do agente](src/mastra/agents/createRepositoryAgent.ts)
+
+## Execução local
+
+A execução requer Bun, Node.js 22.13 ou superior para o CLI do Mastra e Docker Compose para o PostgreSQL local.
+
+```sh
+bun install
+cp .env.example .env
+bun run db:up
+bun run dev
+```
+
+Antes de iniciar o servidor, o `.env` precisa definir `OPENAI_API_KEY`, `WEATHER_API_KEY` e ao menos um administrador em `STUDIO_ADMIN_USERS`. O `DATABASE_URL` de exemplo aponta para o Postgres do Compose. [Variáveis de exemplo](.env.example) · [Configuração do Postgres](docker-compose.yml)
 
 ## API do agente de clima
 
-Configure `OPENAI_API_KEY` e `WEATHER_API_KEY` no `.env`. Gere um valor próprio para `WEATHER_API_KEY` com `openssl rand -hex 32`. A ferramenta consulta o endpoint público do Open-Meteo, sem chave, para uso não comercial. Suba o Postgres com `bun run db:up` e o projeto com `bun run dev`.
+A integração autentica com `WEATHER_API_KEY`, que pode ser gerada com `openssl rand -hex 32`. A ferramenta consulta o endpoint público do Open-Meteo sem chave.
 
 ```sh
 # Teste manual com provedores reais. Gera consumo na OpenAI.
@@ -46,11 +70,9 @@ Disponibilize a variável `WEATHER_API_KEY` no shell que executar o exemplo. Em 
 
 Na publicação, use HTTPS no proxy. No host público da integração, encaminhe somente `POST /v1/weather/messages`. Para administrar o serviço, use o host do Studio protegido pelo login. A API nativa do Mastra inclui rotas de agente, ferramenta e memória. O contrato de lançamento usa uma réplica e uma chave por ambiente.
 
-`bun test` valida a funcionalidade com dependências simuladas. Para incluir o teste de persistência, aponte `WEATHER_TEST_DATABASE_URL` para um Postgres descartável. A jornada com OpenAI e Open-Meteo reais é manual e fica sob responsabilidade do usuário.
-
 Em desenvolvimento e produção, o Studio autenticado exibe os traces e métricas das novas chamadas da API de clima, incluindo entrada e saída. Memória, avaliações e observabilidade usam o Postgres de `DATABASE_URL`. Traces e métricas ficam no esquema `mastra_observability`. A conta do Postgres precisa poder criar o esquema e as tabelas de observabilidade.
 
-O scorer `weather-accuracy` avalia as chamadas locais da API sem usar outro modelo. A nota de 0 a 1 compara a cidade e as medições com unidade citadas na resposta aos resultados da ferramenta naquele turno. Esclarecimentos sem dados meteorológicos ficam fora da média. A nota verifica correspondência com os dados consultados. Ela não mede se a previsão se confirmou nem se cada valor foi associado ao dia exato.
+O scorer `weather-accuracy` avalia as chamadas da API de clima em desenvolvimento, sem usar outro modelo. A nota de 0 a 1 compara a cidade e as medições com unidade citadas na resposta aos resultados da ferramenta naquele turno. Esclarecimentos sem dados meteorológicos ficam fora da média. A nota mede correspondência com os valores consultados. Verificar a previsão contra o clima observado ou associar cada valor ao dia exato fica fora do escopo do scorer.
 
 ## Base de conhecimento do repositório
 
@@ -71,3 +93,11 @@ STUDIO_ADMIN_USERS='[{"id":"admin-1","name":"Administrador 1","token":"SUBSTITUA
 Mantenha pelo menos uma conta em `STUDIO_ADMIN_USERS`. No Studio, informe um e-mail no formulário e use o token individual no campo de senha. A conta é identificada pelo token. Todas essas contas têm acesso administrativo. Para revogar um acesso, remova a entrada correspondente e reinicie o servidor.
 
 `bun run dev` disponibiliza o Studio local. Em produção, `bun run build` inclui o Studio no artefato e `bun run start` serve a interface junto com a API. As rotas nativas do Mastra exigem autenticação. O endpoint de clima mantém a credencial própria `WEATHER_API_KEY` no cabeçalho `x-api-key`. Use HTTPS ao acessar o Studio em produção.
+
+## Testes
+
+```sh
+bun test
+```
+
+A suíte cobre validação e autenticação da API, isolamento de conversas, resolução de locais, formatação dos dados meteorológicos e pontuação de respostas. Os testes com PostgreSQL exercitam a sincronização de páginas e a persistência de memória e observabilidade. Para incluí-los, `WEATHER_TEST_DATABASE_URL` deve apontar para um banco descartável. O exemplo HTTP acima é a verificação manual com OpenAI e Open-Meteo reais. [Testes](test/)
